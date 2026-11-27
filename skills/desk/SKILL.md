@@ -197,6 +197,7 @@ Mac MLX와 Windows PyTorch 모델의 품질·언어 범위는 별개다.
 - 화면: `see`, `shot [--full|--region x,y,w,h]`, `look`, `front`
 - 글자: `read --window`, `find '글자' [--full]`, `wait-for '글자' [초] [--gone]`
 - 클릭: `click-text '이름' [N]`, `click-el 번호`, `click X Y`, `dclick X Y`, `rclick X Y`
+- macOS에서 범위를 선택할 때는 `desk click X Y --shift`로 Shift+클릭을 보낸다. 클릭 대상 검증과 중지 동작은 일반 클릭과 같다.
 - 드래그·스크롤: `drag X Y X2 Y2`, `scroll X Y down 5`
   KDE Wayland의 두 손가락 스크롤·경계 페이지 이동 검증은 `touch-scroll X Y left|right|up|down DELTA [MS]`를 쓴다. 휠 스크롤과 구분하며 DELTA는 축 입력 단위다.
 - 호버 등 이동 자체가 목적일 때만: `move X Y` (클릭의 사전 단계로 사용하지 않음)

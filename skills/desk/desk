@@ -1084,11 +1084,18 @@ case "$cmd" in
     look) act "화면 보는 중" look ;;
     click|dclick|rclick)
         GUARD=1
-        [ "${3:-}" = --force ] && FORCE=1
         [ $# -ge 2 ] || die "desk $cmd X Y [--force]"
         mode=left; name="클릭"
         [ "$cmd" = dclick ] && { mode=double; name="더블클릭"; }
         [ "$cmd" = rclick ] && { mode=right; name="오른쪽 클릭"; }
+        for option in "${@:3}"; do
+            case "$option" in
+                --force) FORCE=1 ;;
+                --shift)
+                    [ "$cmd" = click ] || die "--shift는 desk click에서 사용합니다"
+                    mode=shift; name="Shift+클릭" ;;
+            esac
+        done
         act "$name ($1, $2) · $(helper front)" then_look guarded_at_click "$1" "$2" "$mode" ;;
     move) act "마우스 이동 ($1, $2)" helper move "$@" ;;
     drag) GUARD=1; act "끌기 ($1, $2) → ($3, $4)" then_look guarded_drag "$@" ;;
@@ -1140,6 +1147,7 @@ desk click-el 번호               마지막 요소 목록(see·look·click-text
    누를 수 없는 글자로 확실하면 누르지 않는다(--force로 강제)
 desk open 앱이름|URL|파일        앱을 맨 앞으로 (없으면 실행), URL은 기본 브라우저
 desk click|dclick|rclick X Y    클릭 / 더블클릭 / 오른쪽 클릭 (포인트 좌표)
+desk click X Y --shift          Shift+클릭 (포인트 좌표, --force와 함께 사용 가능)
 desk move X Y | drag X1 Y1 X2 Y2
 desk scroll X Y up|down|left|right [N|page]   N줄, page = 창 높이(좌우는 너비)의 85%만큼 한 번에
 desk key COMBO [HOLD_MS]        return, esc, tab, cmd+c, cmd+l, cmd+shift+t, down …

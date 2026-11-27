@@ -52,7 +52,7 @@ let source = CGEventSource(stateID: .hidSystemState)
 // still the one in front: the user may switch apps in the middle of an action (a Return meant for
 // Chrome once went to a KakaoTalk chat), and input must never leak into whatever came forward.
 var lockedPid: pid_t?
-var heldPointerButton: CGMouseButton?
+var heldPointer: (button: CGMouseButton, flags: CGEventFlags)?
 var heldKeyboardRelease: CGEvent?
 func releaseHeldKeyboard() {
     guard let event = heldKeyboardRelease else { return }
@@ -62,12 +62,13 @@ func releaseHeldKeyboard() {
     usleep(20_000)
 }
 func releaseHeldPointer() {
-    guard let button = heldPointerButton else { return }
+    guard let (button, flags) = heldPointer else { return }
     let event = CGEvent(mouseEventSource: source, mouseType: button == .right ? .rightMouseUp : .leftMouseUp,
                         mouseCursorPosition: CGEvent(source: nil)?.location ?? .zero, mouseButton: button)
+    if !flags.isEmpty { event?.flags.formUnion(flags) }
     event?.setIntegerValueField(.eventSourceUserData, value: magic)
     event?.post(tap: .cghidEventTap)
-    heldPointerButton = nil
+    heldPointer = nil
 }
 func lockTarget() {
     let saved = (try? String(contentsOfFile: statePath("target-pid"), encoding: .utf8))?
@@ -104,17 +105,18 @@ func number(_ s: String) -> Double {
 
 func pointer() -> CGPoint { CGEvent(source: nil)?.location ?? .zero }
 
-func mouse(_ type: CGEventType, _ p: CGPoint, _ button: CGMouseButton, clickState: Int64 = 1) {
+func mouse(_ type: CGEventType, _ p: CGPoint, _ button: CGMouseButton, clickState: Int64 = 1, flags: CGEventFlags = []) {
     if type == .leftMouseDown || type == .rightMouseDown { guardMouseDown(p) }
     let e = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: p, mouseButton: button)
     e?.setIntegerValueField(.mouseEventClickState, value: clickState)
+    if !flags.isEmpty { e?.flags.formUnion(flags) }
     if type == .leftMouseUp || type == .rightMouseUp {
         e?.setIntegerValueField(.eventSourceUserData, value: magic)
-        e?.post(tap: .cghidEventTap); heldPointerButton = nil; return
+        e?.post(tap: .cghidEventTap); heldPointer = nil; return
     }
     if FileManager.default.fileExists(atPath: statePath("stopped")) { clickAbort("사용자 중지", code: 3) }
     post(e)
-    if type == .leftMouseDown || type == .rightMouseDown { heldPointerButton = button }
+    if type == .leftMouseDown || type == .rightMouseDown { heldPointer = (button, flags) }
 }
 
 // Constant speed: nearby targets take less time, distant targets take longer.
@@ -148,6 +150,38 @@ func clickEffect(_ point: CGPoint) {
     try? event.write(toFile: statePath("click-effect"), atomically: true, encoding: .utf8)
 }
 
+func shiftClick(_ p: CGPoint) {
+    let originalFlags = CGEventSource.flagsState(.hidSystemState)
+    let sendsShiftKey = !originalFlags.contains(.maskShift)
+    let previousTerm = signal(SIGTERM) { _ in
+        releaseHeldPointer()
+        releaseHeldKeyboard()
+        exit(3)
+    }
+    defer {
+        releaseHeldKeyboard()
+        signal(SIGTERM, previousTerm)
+    }
+    if sendsShiftKey {
+        let leftShift: CGKeyCode = 56
+        guard let down = CGEvent(keyboardEventSource: source, virtualKey: leftShift, keyDown: true),
+              let up = CGEvent(keyboardEventSource: source, virtualKey: leftShift, keyDown: false) else {
+            die("Shift 이벤트를 만들지 못했습니다")
+        }
+        down.type = .flagsChanged
+        // NX_DEVICELSHIFTKEYMASK identifies the left Shift key.
+        down.flags = originalFlags.union(.maskShift).union(CGEventFlags(rawValue: 0x2))
+        up.type = .flagsChanged
+        up.flags = originalFlags
+        up.setIntegerValueField(.eventSourceUserData, value: magic)
+        heldKeyboardRelease = up
+        post(down)
+    }
+    mouse(.leftMouseDown, p, .left, flags: .maskShift)
+    usleep(30_000)
+    mouse(.leftMouseUp, p, .left, flags: .maskShift)
+}
+
 func click(_ p: CGPoint, mode: String) {
     glide(to: p)
     switch mode {
@@ -161,6 +195,8 @@ func click(_ p: CGPoint, mode: String) {
             usleep(40_000)
             if n == 1 { rebaseDouble(p) }
         }
+    case "shift":
+        shiftClick(p)
     default:
         mouse(.leftMouseDown, p, .left)
         usleep(30_000)
@@ -1347,6 +1383,7 @@ func readState(_ name: String) -> String {
 }
 func clickAbort(_ message: String, code: Int32 = 6) -> Never {
     releaseHeldPointer()
+    releaseHeldKeyboard()
     if let token = clickHideToken { unlink(token) }
     FileHandle.standardError.write(("desk: " + message + "\n").data(using: .utf8)!)
     exit(code)
