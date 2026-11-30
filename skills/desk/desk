@@ -1077,7 +1077,7 @@ case "$cmd" in
         [ $# -ge 1 ] || die "desk handoff '안내' [초]"
         check_stopped
         build; ensure_overlay
-        echo "$(date '+%F %T') 🙋 사용자 차례: $1" >>"$LOG"
+        echo "$(date '+%F %T') 🙋 사용자 차례 · 빨리 해주세요 · $1" >>"$LOG"
         limit="${2:-180}"; start=$(date +%s); began=""
         while [ $(($(date +%s) - start)) -lt "$limit" ]; do
             check_stopped

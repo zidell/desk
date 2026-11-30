@@ -20,6 +20,13 @@ STYLE = json.loads((ROOT/"widget.json").read_text())
 STOP = "중지됨: 사용자가 컴퓨터 제어를 중지했습니다. 즉시 멈추고 새 요청을 기다리세요."
 
 
+def handoff_text_color(message, now=None):
+    if "사용자 차례" not in message:return STYLE["foreground"]
+    interval=max(1,STYLE["handoffFlashMilliseconds"])/1000
+    phase=int((time.monotonic() if now is None else now)/interval)%2
+    return STYLE["accent"] if phase==0 else STYLE["foreground"]
+
+
 class DeskError(Exception):
     def __init__(self, code, message):
         super().__init__(message)
@@ -176,6 +183,8 @@ class Session:
         if (STATE/"stopped").exists():
             self.hide_stopped()
             return
+        color=handoff_text_color(self.newer.text())
+        self.newer.setStyleSheet(f'font-size:{STYLE["newerFontSize"]}px;color:{color};')
         if self.backend:
             try:
                 self.backend.heartbeat()
@@ -710,7 +719,7 @@ class Session:
             return "대기 완료"
         if command=="handoff":
             if not args:raise DeskError(2,"desk handoff '안내' [초]")
-            self.show_message("사용자 차례 · "+args[0]);start=self.backend.snapshot()["epoch"]
+            self.show_message("사용자 차례 · 빨리 해주세요 · "+args[0]);start=self.backend.snapshot()["epoch"]
             deadline=time.monotonic()+float(args[1] if len(args)>1 else 180);began=False
             while time.monotonic()<deadline:
                 self.pump(.05);self.tick();self.check()

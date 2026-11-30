@@ -1124,6 +1124,7 @@ struct WidgetStyle {
 
 final class Overlay: NSObject {
     static let shared = Overlay()
+    let style = WidgetStyle()
     var panel: NSPanel!
     var olderLabel: NSTextField!
     var newerLabel: NSTextField!
@@ -1151,7 +1152,6 @@ final class Overlay: NSObject {
         }
         signal(SIGTERM) { _ in exit(0) }
 
-        let style = WidgetStyle()
         let width = min(style.number("width"), NSScreen.screens.first!.visibleFrame.width - 24)
         let height = style.number("height")
         let screen = NSScreen.screens.first!.visibleFrame
@@ -1298,6 +1298,13 @@ final class Overlay: NSObject {
         let lines = recentLog(2)
         olderLabel.stringValue = lines.count > 1 ? lines[0] : ""
         newerLabel.stringValue = lines.last ?? ""
+        if newerLabel.stringValue.contains("사용자 차례") {
+            let interval = max(1, style.number("handoffFlashMilliseconds")) / 1000
+            let phase = Int(Date().timeIntervalSinceReferenceDate / interval) % 2
+            newerLabel.textColor = phase == 0 ? style.color("accent") : style.color("foreground")
+        } else {
+            newerLabel.textColor = style.color("foreground")
+        }
 
         if let attrs = try? fm.attributesOfItem(atPath: statePath("last")),
             let date = attrs[.modificationDate] as? Date,
@@ -1322,6 +1329,7 @@ final class Overlay: NSObject {
         focus.drop()
         olderLabel.stringValue = recentLog(1).first ?? ""
         newerLabel.stringValue = "⏹ 중지됨 · AI 제어를 막았습니다"
+        newerLabel.textColor = style.color("foreground")
         stopLabel.stringValue = "중지됨"
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { exit(0) }
     }

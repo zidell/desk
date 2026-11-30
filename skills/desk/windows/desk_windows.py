@@ -797,7 +797,7 @@ def dispatch(cmd,args):
         while time.monotonic()<end:check_stop();time.sleep(.08)
         return
     if cmd=="handoff":
-        start=time.time();limit=float(args[1] if len(args)>1 else 180);log("사용자 차례: "+args[0]);seen=False
+        start=time.time();limit=float(args[1] if len(args)>1 else 180);log("사용자 차례 · 빨리 해주세요 · "+args[0]);seen=False
         while time.time()-start<limit:
             check_stop()
             if not panel_alive():raise DeskError(2,"중지 패널 연결이 끊김")

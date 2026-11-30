@@ -16,6 +16,7 @@
   "stopTop": 10,
   "stopRadius": 12,
   "stopLabel": "중지(ESC)",
+  "handoffFlashMilliseconds": 500,
   "scanControl": "#4099FF",
   "scanText": "#FFDB1A",
   "scanDetection": "#FF4DB3",

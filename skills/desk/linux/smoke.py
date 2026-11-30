@@ -18,6 +18,13 @@ E=importlib.util.module_from_spec(spec);spec.loader.exec_module(E)
 
 
 class Evidence(unittest.TestCase):
+    def test_handoff_text_alternates_red_and_white(self):
+        import desk_linux
+        message="사용자 차례 · 빨리 해주세요 · 로그인"
+        self.assertEqual(desk_linux.handoff_text_color(message,0),desk_linux.STYLE["accent"])
+        self.assertEqual(desk_linux.handoff_text_color(message,.5),desk_linux.STYLE["foreground"])
+        self.assertEqual(desk_linux.handoff_text_color("제어 시작",0),desk_linux.STYLE["foreground"])
+
     def touch_session(self):
         from types import SimpleNamespace
         import desk_linux
