@@ -68,17 +68,17 @@ def setup(entry: Path) -> int:
         return 2
     runtime, arguments = _task_action(entry)
     root = entry.parent
-    user = os.environ.get("USERDOMAIN", "") + "\\" + os.environ.get("USERNAME", "")
     script = f"""
 $ErrorActionPreference = 'Stop'
 $name = {_ps_quote(TASK_NAME)}
+$user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $existing = Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
 if ($existing) {{
     Stop-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
 }}
 $action = New-ScheduledTaskAction -Execute {_ps_quote(str(runtime))} -Argument {_ps_quote(arguments)} -WorkingDirectory {_ps_quote(str(root))}
-$trigger = New-ScheduledTaskTrigger -AtLogOn -User {_ps_quote(user)}
-$principal = New-ScheduledTaskPrincipal -UserId {_ps_quote(user)} -LogonType Interactive -RunLevel Highest
+$trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
+$principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Highest
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
 $task = New-ScheduledTask -Action $action -Trigger $trigger -Principal $principal -Settings $settings
 Register-ScheduledTask -TaskName $name -InputObject $task -Force | Out-Null

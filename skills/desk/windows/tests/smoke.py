@@ -27,7 +27,8 @@ STATE = Path(TEMP.name)
 if os.environ.get("DESK_TEST_OUTPUT"):
     STATE = Path(os.environ["DESK_TEST_OUTPUT"])
     STATE.mkdir(parents=True,exist_ok=True)
-ENV = {**os.environ, "DESK_STATE": str(STATE), "DESK_USER_IDLE": "1", "DESK_HANDOFF_IDLE": "1"}
+ENV = {**os.environ, "DESK_STATE": str(STATE), "DESK_USER_IDLE": "1", "DESK_HANDOFF_IDLE": "1",
+       "DESK_WINDOWS_INTERACTIVE": "1"}
 CLI = [sys.executable,"-X","utf8",str(ROOT/"desk.py")]
 
 
