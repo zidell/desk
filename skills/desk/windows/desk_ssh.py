@@ -209,8 +209,17 @@ def relay(entry: Path, arguments: list[str]) -> int:
         if response.exists():
             try:
                 result = _read_json(response)
-            finally:
+            except (FileNotFoundError, PermissionError):
+                # The elevated interactive worker may have completed the atomic
+                # rename while Windows still holds a transient scan/share lock.
+                # Keep the reply intact and retry instead of deleting it unread.
+                time.sleep(.08)
+                continue
+            try:
                 response.unlink(missing_ok=True)
+            except PermissionError:
+                # The identifier is unique, so delayed cleanup is harmless.
+                pass
             if not isinstance(result, dict):
                 print("desk: SSH 브리지 응답 형식이 올바르지 않습니다.", file=sys.stderr)
                 return 2
