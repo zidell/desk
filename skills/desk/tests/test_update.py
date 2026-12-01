@@ -287,8 +287,8 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(commands[2][1:3], ["plugin", "add"])
 
     def test_codex_new_and_legacy_marketplace_sources(self):
-        for marketplace in ("desk", "desk-skill"):
-            for origin in ("https://github.com/zidell/desk.git", "zidell/desk-skill"):
+        for marketplace in ("desk-skill", "desk"):
+            for origin in ("https://github.com/zidell/desk-skill.git", "zidell/desk"):
                 with self.subTest(marketplace=marketplace, origin=origin):
                     previous, current, listing, installed = self.codex_fixture(marketplace, origin)
                     with patch.object(update.shutil, "which", return_value="codex"), patch.object(update, "release_files", return_value=tree("1.0.0")), patch.object(update, "run", side_effect=[listing, "{}", installed]) as cli, patch.object(update, "refresh_plugin_links"):

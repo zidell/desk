@@ -19,8 +19,8 @@ import time
 import urllib.request
 import zipfile
 
-REPO = "https://github.com/zidell/desk.git"
-URL = "https://raw.githubusercontent.com/zidell/desk/main/skills/desk/VERSION"
+REPO = "https://github.com/zidell/desk-skill.git"
+URL = "https://raw.githubusercontent.com/zidell/desk-skill/main/skills/desk/VERSION"
 INTERVAL = 3600
 RETRY = 300
 LIMIT = 64 * 1024 * 1024
@@ -156,7 +156,7 @@ def official_origin(origin, shorthand=False):
     origin = origin.rstrip("/").removesuffix(".git")
     allowed = {REPO.removesuffix(".git")}
     # Keep installed clones and plugin sources from before the rename working.
-    for name in ("desk", "desk-skill"):
+    for name in ("desk-skill", "desk"):
         allowed.update(("https://github.com/zidell/" + name,
                         "git@github.com:zidell/" + name,
                         "ssh://git@github.com/zidell/" + name))
@@ -211,7 +211,7 @@ def download(url):
 
 def release_files(number):
     version(number)
-    data = download("https://codeload.github.com/zidell/desk/zip/refs/tags/v" + number)
+    data = download("https://codeload.github.com/zidell/desk-skill/zip/refs/tags/v" + number)
     files = {}
     manifest = None
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
