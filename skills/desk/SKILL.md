@@ -18,6 +18,7 @@ OS를 자동 선택하는 하나의 스킬이다. 에이전트가 판단하고, 
   SSH로 접속한 셸이면 `desk-ssh run`으로 콘솔 Terminal.app을 거쳐 실행한다(docs/macos.md "SSH로 접속한 셸에서 쓸 때").
 - Windows: `desk.exe`/`desk.cmd` → `desk.py` → C# Win32·UI Automation + WinRT OCR + PyTorch CUDA/CPU.
   처음 준비하거나 명령을 못 찾으면 [docs/windows.md](docs/windows.md)를 읽는다.
+  OpenSSH 셸에서는 최초 한 번 `desk.exe ssh-setup`으로 로그인 데스크톱 브리지를 설치한다. 이후 같은 `desk.exe` 명령이 화면 세션으로 자동 전달된다.
 - Linux: `desk` → `desk.py` → Linux 공통 명령·세션·OCR·접근성 계층 → KDE Wayland / X11 어댑터.
   설치·지원 범위·재검증은 [docs/linux.md](docs/linux.md). KDE Wayland는 LayerShellQt 패널·KWin 안전 어댑터·Spectacle 캡처를 쓴다.
   GNOME·그 밖의 Wayland compositor는 안전 어댑터가 없어 입력을 거부한다. XWayland를 전체 Wayland 제어로 대체하지 않는다.
@@ -32,6 +33,7 @@ OS를 자동 선택하는 하나의 스킬이다. 에이전트가 판단하고, 
 - `begin`·캡처·입력 전에 **조작할 컴퓨터와 에이전트의 실행 호스트가 같은지** 확인한다. SSH 접속이나 서버의 `desk doctor` 성공만으로 클라이언트 화면에 연결됐다고 판단하지 않는다. 대상이 대화에서 이미 확인됐으면 다시 묻지 않는다.
 - SSH 중계가 구성된 서버에서도 명령은 그대로 `desk`를 쓴다. 프로젝트 폴더에서 `desk bridge-info`·`desk doctor`로 접속 클라이언트를 확인한다. 서버 자체에 화면이 있어도 연결된 클라이언트를 조작하며, 그림은 서버의 반환 경로로 자동 복사된다. 연결된 클라이언트가 없으면 실행 기기의 로컬 desk를 사용한다. 대상이 바뀌면 새 화면을 읽고 이전 좌표·요소 번호를 재사용하지 않는다. 사용자가 SSH 중계 구성을 명시적으로 요청했으면 [docs/tunnel.md](docs/tunnel.md)를 따른다.
 - 대상 컴퓨터에 연결된 desk 실행 경로가 있으면 그 경로를 쓴다. 대상이 다른데 연결된 실행 경로가 없으면 **클라이언트의 로컬 에이전트에 요청문을 전달**한다. 서버 화면을 대신 조작하거나, 전달을 위해 SSH 서버·키·터널부터 새로 설정하지 않는다.
+- Windows OpenSSH로 그 Windows 자체 화면을 조작할 때는 `desk.exe ssh-status`로 로그인 데스크톱 브리지를 확인한다. 브리지는 같은 사용자 전용 JSON 요청만 받아 셸 문자열을 실행하지 않으며, `desk`의 패널·ESC 중지·화면 검증을 그대로 유지한다.
 - 요청문에는 대상 컴퓨터·앱, 목적과 필요한 맥락, 수행 범위와 기존 승인, 성공 판정, 돌려받을 결과를 담는다. 현재 화면을 로컬에서 먼저 확인하도록 하고, 서버에서 얻은 좌표·요소 번호·비밀값을 넘기지 않는다. 호출 표기는 클라이언트 에이전트의 방식(예: `/desk`)에 맞춘다.
   ```text
   /desk 이 컴퓨터에서 다음 작업을 해줘.

@@ -759,7 +759,7 @@ desk key ctrl+c | type [--keys] '텍스트' | wait [초]
 desk open 앱.exe|URL|파일 | open --hwnd 창번호 | windows
 desk ask --region x,y,w,h --type 글자|숫자|선택|색|창|그림 '질문'
 desk ask-ref 질문ID '답' | ask-report [--list]
-desk setup [--detector] [--vision] | install | update
+desk setup [--detector] [--vision] | install | update | ssh-setup | ssh-status
 출처: A=UI Automation, O=Windows OCR, D=로컬 검출기, C=로컬 그림 설명
 종료: 1=없음/모호함, 2=환경 오류, 3=사용자 중지, 5=화면 변화 없음, 6=화면·포커스 변경
 primary/cmd는 Windows에서 ctrl. Windows 키는 win. -q는 조작 뒤 전체 목록 생략.

@@ -7,6 +7,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 command = sys.argv[2] if sys.argv[1:2] == ["-q"] and len(sys.argv) > 2 else (sys.argv[1] if len(sys.argv) > 1 else "")
+if sys.platform == "win32":
+    sys.path.insert(0, str(ROOT / "windows"))
+    import desk_ssh
+    if sys.argv[1:2] == ["--windows-ssh-worker"]:
+        raise SystemExit(desk_ssh.worker(Path(__file__).resolve()))
+    if command == "ssh-setup":
+        raise SystemExit(desk_ssh.setup(Path(__file__).resolve()))
+    if command == "ssh-status":
+        raise SystemExit(desk_ssh.status())
+    if desk_ssh.should_relay(sys.argv[1:]):
+        raise SystemExit(desk_ssh.relay(Path(__file__).resolve(), sys.argv[1:]))
 if command in ("begin", "update") and os.environ.get("DESK_UPDATE_READY") != str(ROOT):
     updater = [sys.executable, "-X", "utf8", str(ROOT / "desk-update.py"), "bootstrap", str(ROOT), *sys.argv[1:]]
     if sys.platform == "win32":
@@ -22,7 +33,6 @@ if sys.platform == "win32":
     sys.pycache_prefix = str(state / "pycache")
     os.environ["PYTHONPYCACHEPREFIX"] = sys.pycache_prefix
     os.environ.pop("DESK_UPDATE_READY", None)
-    sys.path.insert(0, str(ROOT / "windows"))
     from desk_windows import main
     raise SystemExit(main(sys.argv[1:]))
 if sys.platform == "darwin":

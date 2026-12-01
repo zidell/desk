@@ -33,6 +33,18 @@ macOS 같은 앱별 권한 승인은 없다. `desk doctor`가 다음을 알려 �
 - `desk.exe`는 Unicode·공백·따옴표를 그대로 전달한다. cmd.exe의 `%`·`!` 확장은 그대로 일어나므로 복잡한 텍스트는 PowerShell에서 호출한다.
 - `desk windows`로 보이는 창의 HWND·앱·제목을 보고 `desk open --hwnd 번호`로 특정 창을 앞으로 가져온다. 같은 앱 창이 여럿이면 임의로 고르지 않는다. 에이전트 터미널·호스트 창에는 입력하지 않는다.
 
+## OpenSSH 셸에서 쓸 때
+
+Windows OpenSSH의 프로세스는 세션 0에서 실행되므로 로그인된 Explorer 데스크톱을 직접 캡처하거나 입력할 수 없다. 관리자 PowerShell에서 최초 한 번 다음 명령을 실행한다.
+
+```powershell
+& "$env:USERPROFILE\.local\bin\desk.exe" ssh-setup
+```
+
+`desk SSH bridge` 로그인 예약 작업이 `InteractiveToken`·`Highest`로 등록되고 로그인된 사용자 세션에 워커를 띄운다. 이후 SSH 셸에서 평소와 같은 `desk.exe begin`, `see`, `click` 명령을 실행하면 인수 배열이 사용자 전용 JSON 요청으로 워커에 전달된다. 셸 문자열이나 임의 명령은 전달하지 않는다. 상태는 `desk.exe ssh-status`로 확인한다.
+
+로그인된 데스크톱이 없거나 잠겨 있으면 워커가 있어도 화면 입력은 거부한다. 패널·물리 ESC·중지 버튼·사용자 개입·창 검증은 로컬 실행과 같다.
+
 ## 구현 규칙
 
 - 캡처는 GDI, 좌표는 캡처·UIA·패널·입력 모두 physical pixel/virtual desktop 기준이다.
