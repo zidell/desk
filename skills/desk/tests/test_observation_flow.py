@@ -23,6 +23,7 @@ def shell_function(name):
     return source[start:source.index('\n}', start) + 2]
 
 
+@unittest.skipIf(sys.platform == "win32", "macOS Bash functions require a Unix shell")
 class MacFlow(unittest.TestCase):
     def run_shell(self, script):
         with tempfile.TemporaryDirectory() as state:
