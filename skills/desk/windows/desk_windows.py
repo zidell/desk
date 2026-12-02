@@ -848,9 +848,9 @@ def dispatch(cmd,args):
             observation=load("observation.json")
             valid=(cached and observation and signature(cached["window"])==signature(w)
                    and observation.get("inputEpoch")==CLICK.input_epoch(STATE))
-            rows=hits(cached["elements"],args[0]) if valid else []
-            if not rows:
-                rows=hits(snapshot(display=False),args[0])
+            if not valid:
+                raise DeskError(6,"요소 목록이 없습니다. desk see로 새 화면을 읽으세요.")
+            rows=hits(cached["elements"],args[0])
             if not rows:raise DeskError(1,"NOT_FOUND: "+args[0])
             nth=next((s for s in args[1:] if s.isdigit()),None);target=choose(rows,nth)
         if "비활성" in target.get("state",""):raise DeskError(1,"비활성 컨트롤")

@@ -403,6 +403,11 @@ announce() {  # announce LABEL X Y < focus lines with the target
 # the pointer on the target, so hover effects cancel out) mean the click did nothing — it hit text, a
 # label or a picture, or something already in that state.
 click_effect() {
+    # Intermediate actions defer result inspection to the end of the batch.
+    if [ "$QUIET" = 1 ]; then
+        rm -f "$STATE/pre.png" "$STATE/post.png" "$STATE/pre-sig"
+        return 0
+    fi
     [ -f "$STATE/pre.png" ] || return 0
     local i rc=5
     for i in 1 2 3; do
@@ -785,8 +790,8 @@ see() {
 }
 
 
-# Types, then checks the text is now on the front window (its last word, by OCR); stops when it
-# is not, since a field that ignored the input (or got something else) must not be built on.
+# Input delivery only; the final action in a batch reports the screen through look().
+# Never OCR individual words between already-decided actions.
 typed() {
     local mode=paste
     [ "$1" = "--keys" ] && { mode=keys; shift; }
@@ -795,20 +800,7 @@ typed() {
     focus_still || return 6
     local field; field=$("$BIN" focused | cut -f3)
     [ -n "$field" ] && printf '%s\ttarget\t\n' "$field" | focus target "입력: $text" 3
-    if [ "$mode" = keys ]; then "$BIN" typekeys "$text" || return $?; else "$BIN" type "$text" || return $?; fi
-    local token
-    token=$(LC_ALL=en_US.UTF-8 python3 -I -c 'import sys; w=sys.argv[1].split(); print(w[-1][-10:] if w else "")' "$text")
-    if [ "$(LC_ALL=en_US.UTF-8 printf '%s' "$token" | wc -m | tr -d ' ')" -lt 2 ]; then return 0; fi
-    # A number field may show what was typed with thousands commas (홈택스: 10000 shows as 10,000).
-    local grouped=""
-    [[ "$token" =~ ^[0-9]{4,}$ ]] && grouped=$(python3 -I -c 'import sys; print(f"{int(sys.argv[1]):,}")' "$token")
-    for _ in 1 2 3; do
-        sleep 0.3
-        if [ -n "$(search_text "$token")" ]; then return 0; fi
-        if [ -n "$grouped" ] && [ "$grouped" != "$token" ] && [ -n "$(search_text "$grouped")" ]; then return 0; fi
-    done
-    echo "desk: 입력 확인 실패 — 맨 앞 창에 '$token'이(가) 안 보임. 포커스·막는 창을 desk shot으로 보고, 클립보드가 안 먹는 창이면 desk type --keys" >&2
-    return 1
+    if [ "$mode" = keys ]; then "$BIN" typekeys "$text"; else "$BIN" type "$text"; fi
 }
 
 # Waits until the front window stops changing (two equal captures in a row, at most about 4 s).
@@ -831,27 +823,12 @@ settle() {
     rm -f "$tok"
 }
 
-# After an action: which window is in front now, and the elements that appeared in it since the AI
-# last looked (already-seen names are left out). "바뀐 것 없음" means the action likely did nothing.
+# Return the complete list and numbered picture once, ready for the next action.
+# A diff without a picture used to force an immediate second see().
 look() {
     [ "$QUIET" = 1 ] && return 0
     settle
-    local before="$STATE/seen.before" new count
-    if [ -f "$STATE/seen" ]; then cp "$STATE/seen" "$before"; else : >"$before"; fi
-    see_build "" later || return $?
-    echo "→ $(window_title)"
-    see_notes
-    new=$(awk -F'\t' 'FILENAME==ARGV[1]{seen[$0]=1; next} $4!="" && !($4 in seen)' "$before" "$STATE/elements.tsv")
-    if [ -z "$new" ]; then focus_note "바뀐 것 없음"; echo "  (바뀐 것 없음)"; return 0; fi
-    count=$(printf '%s\n' "$new" | wc -l | tr -d ' ')
-    printf '%s\n' "$new" | scan_focus "새로 나타난 것 ${count}개"
-    if [ "$count" -gt 40 ]; then  # mostly a new screen: a long dump costs more than it tells
-        echo "  (새 화면: 새 요소 ${count}개 — 전체는 desk see, 찾을 것은 click-text)"
-        printf '%s\n' "$new" | awk -F'\t' '$3!="글자"' | head -n 15 | fmt_elements
-    else
-        printf '%s\n' "$new" | fmt_elements
-    fi
-    return 0
+    see
 }
 
 # Runs an action, then reports what it changed.
@@ -971,7 +948,7 @@ click_text() {
     local needle="$1" nth="" hits line rc
     shift
     for a in "$@"; do [ "$a" = --force ] && FORCE=1 || nth="$a"; done
-    see_build "" later || return $?
+    [ -f "$STATE/elements.tsv" ] || { echo "desk: 요소 목록이 없음 — desk see 먼저" >&2; return 6; }
     hits=$(find_hits "$needle")
     if [ -z "$hits" ]; then
         focus_note "못 찾음: $needle" miss
@@ -1124,7 +1101,7 @@ case "$cmd" in
         case "$1" in cmd+c) label="복사 (cmd+c) · $(helper front)" ;; cmd+v) label="붙여넣기 (cmd+v) · $(helper front)" ;;
                      cmd+x) label="잘라내기 (cmd+x) · $(helper front)" ;; esac
         act "$label" then_look guarded_keys helper key "$1" "$2" ;;
-    type) GUARD=1; [ $# -ge 1 ] || die "desk type [--keys] '텍스트'"; act "입력하는 중: $(short "${@: -1}") · $(helper front)" typed "$@" ;;
+    type) GUARD=1; [ $# -ge 1 ] || die "desk type [--keys] '텍스트'"; act "입력하는 중: $(short "${@: -1}") · $(helper front)" then_look typed "$@" ;;
     front) window_title ;;
     open)
         [ $# -ge 1 ] || die "desk open 앱이름|URL|파일"
@@ -1168,7 +1145,7 @@ desk scroll X Y up|down|left|right [N|page]   N줄, page = 창 높이(좌우는 
 desk key COMBO [HOLD_MS]        return, esc, tab, cmd+c, cmd+l, cmd+shift+t, down …
                                 macOS: cmd 단독 탭 / cmd,cmd 두 번 탭도 지원
                                 macOS 단일 키 길게 누르기: desk key f 1000 (15~2000ms, 중지·사용자 개입 시 keyup 후 취소)
-desk type [--keys] "텍스트"      입력 후 화면에 보이는지 확인 (안 보이면 종료 코드 1). 기본은 클립보드
+desk type [--keys] "텍스트"      입력 후 전체 요소 목록·그림 반환. 기본은 클립보드
                                 경유(한글 입력기와 무관), --keys는 글자를 실은 키 이벤트(클립보드가 안 먹는 창)
 desk wait SEC
 desk -q 명령 …                  조작 뒤 화면 보고를 생략 (확실한 중간 단계를 묶을 때)

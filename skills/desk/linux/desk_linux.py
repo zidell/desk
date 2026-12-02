@@ -356,17 +356,22 @@ class Session:
             ocr.append(",".join(map(str,box))+"\t"+" ".join(w[4] for w in words))
         return ocr
 
-    def observe(self, recognize=True, full=False, region=None):
-        self.idle();window=self.current();self.warnings=[]
-        front=window["box"]
-        if window.get("popups"):
-            boxes=[front]+[p["box"] for p in window["popups"]]
-            x=min(b[0] for b in boxes);y=min(b[1] for b in boxes)
-            front=[x,y,max(b[0]+b[2] for b in boxes)-x,max(b[1]+b[3] for b in boxes)-y]
-        selected=region or (None if full else front)
-        # A window may extend beyond the selected monitor. Capture its visible part only.
-        if selected and hasattr(self.backend,"region"):selected=CLICK.intersect(selected,self.backend.region)
-        path,bounds=self.capture(selected)
+    def observe(self, recognize=True, full=False, region=None, frame=None):
+        self.warnings=[]
+        if frame is None:
+            self.idle();window=self.current()
+            front=window["box"]
+            if window.get("popups"):
+                boxes=[front]+[p["box"] for p in window["popups"]]
+                x=min(b[0] for b in boxes);y=min(b[1] for b in boxes)
+                front=[x,y,max(b[0]+b[2] for b in boxes)-x,max(b[1]+b[3] for b in boxes)-y]
+            selected=region or (None if full else front)
+            # A window may extend beyond the selected monitor. Capture its visible part only.
+            if selected and hasattr(self.backend,"region"):selected=CLICK.intersect(selected,self.backend.region)
+            path,bounds=self.capture(selected)
+        else:
+            path,bounds,window=frame
+            self.current(window)
         elements,bindings=self.recognize(path,bounds,window) if recognize else ([],[])
         self.current(window)
         CLICK.observe(STATE,path,bounds,self.keywindow(window),elements,bindings,epoch=str(window["epoch"]))
@@ -470,16 +475,15 @@ class Session:
         current=self.current()
         if current["epoch"]!=window["epoch"]:raise DeskError(6,"입력 도중 사용자가 개입했습니다. 다시 화면을 확인하세요")
         self.expected=current
-        if refresh_focus:self.expected_focus=next((b for b in self.accessibility(current) if b.get("focused")),None)
-        if self.quiet:return "입력 완료"
+        if self.quiet:
+            if refresh_focus:self.expected_focus=next((b for b in self.accessibility(current) if b.get("focused")),None)
+            return "입력 완료"
         path,bounds=self.capture()
         fresh=self.current()
-        if fresh["epoch"]!=window["epoch"]:raise DeskError(6,"결과 화면을 읽는 중 사용자가 개입했습니다")
-        self.expected=fresh
-        # Expose a fresh screen-only observation for subsequent coordinate actions.
-        CLICK.observe(STATE,path,bounds,self.keywindow(self.expected),epoch=self.expected["epoch"])
-        self.observation={"window":self.expected,"image":str(path),"region":bounds,"elements":[],"bindings":[]}
-        return "image: "+str(path)+"\nregion: "+",".join(map(str,bounds))
+        if self.keywindow(fresh)!=self.keywindow(current) or fresh["epoch"]!=window["epoch"]:
+            raise DeskError(6,"결과 화면을 읽는 중 창·사용자 입력이 바뀌었습니다")
+        # Recognize the result capture once; reuse its elements and picture for the next action.
+        return self.observe(frame=(path,bounds,fresh))
 
     def key(self,combo,window=None,repeat=1):
         self.idle()
@@ -544,9 +548,7 @@ class Session:
         CLICK.invalidate(STATE);self.observation=None
         if self.quiet:return "키 유지 검사 완료"
         path,bounds=self.capture();current=checked_window();self.expected=current
-        CLICK.observe(STATE,path,bounds,self.keywindow(current),epoch=current["epoch"])
-        self.observation={"window":current,"image":str(path),"region":bounds,"elements":[],"bindings":[]}
-        return "image: "+str(path)+"\nregion: "+",".join(map(str,bounds))
+        return self.observe(frame=(path,bounds,current))
 
     def dispatch(self,argv):
         self.quiet=bool(argv and argv[0]=="-q")
@@ -597,8 +599,7 @@ class Session:
         if command in ("click-el","click-text"):
             if not args:raise DeskError(2,"요소 번호 또는 이름이 필요합니다")
             if not self.observation or not self.observation["elements"]:
-                if command=="click-text":self.observe()
-                else:raise DeskError(6,"desk see로 새 요소 목록을 읽으세요")
+                raise DeskError(6,"요소 목록이 없습니다. desk see로 새 화면을 읽으세요")
             elements=self.observation["elements"]
             if command=="click-el":
                 index=int(args[0])-1

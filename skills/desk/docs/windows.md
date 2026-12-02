@@ -72,3 +72,8 @@ $py = "$env:USERPROFILE\.cache\desk\windows\Scripts\python.exe"
 & $py -X utf8 '<skill>\windows\tests\smoke.py' --ui      # 실제 입력, 화면을 맡길 수 있을 때만
 & $py -X utf8 '<skill>\windows\tests\reflow.py'          # 로딩·리플로우 중 오래된 클릭 방지
 ```
+
+## 행동 묶음과 결과 재사용
+
+- `sequence` 또는 중간 `-q` 명령으로 이미 판단한 행동을 이어 실행한다. 마지막 결과에서 입력칸 밖이 바뀌면 native step의 결과 캡처를 그대로 한 번 인식한다. 입력칸 안만 바뀌면 결과 그림을 재사용한다.
+- `click-text`는 마지막 인식 목록만 검색한다. 목록이 없거나 사용자 입력으로 무효하면 종료 코드 6, 유효한 목록에 글자가 없으면 1로 반환한다. 누락된 대상을 찾으려고 내부에서 화면을 다시 읽지 않는다.
