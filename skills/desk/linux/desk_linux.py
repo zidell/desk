@@ -720,7 +720,7 @@ class Session:
             return "대기 완료"
         if command=="handoff":
             if not args:raise DeskError(2,"desk handoff '안내' [초]")
-            self.show_message("사용자 차례 · 빨리 해주세요 · "+args[0]);start=self.backend.snapshot()["epoch"]
+            self.show_message("사용자 차례 · "+args[0]);start=self.backend.snapshot()["epoch"]
             deadline=time.monotonic()+float(args[1] if len(args)>1 else 180);began=False
             while time.monotonic()<deadline:
                 self.pump(.05);self.tick();self.check()
