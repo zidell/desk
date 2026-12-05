@@ -369,6 +369,29 @@ func typeKeys(_ text: String) {
     }
 }
 
+// iPhone Mirroring ignores Unicode payloads and synthetic paste. Use the actual
+// US keyboard codes for an ASCII-only field, with the existing per-key guards.
+func privateASCIIInput() {
+    let data = FileHandle.standardInput.readDataToEndOfFile()
+    guard data.count <= 4096, let text = String(data: data, encoding: .utf8), !text.isEmpty else {
+        die("비밀 입력은 비어 있지 않은 UTF-8 4096바이트 이하여야 합니다")
+    }
+    let shifted = Dictionary(uniqueKeysWithValues: zip(
+        Array("~!@#$%^&*()_+{}|:\"<>?"), Array("`1234567890-=[]\\;',./")
+    ))
+    let combos: [String] = text.map { ch in
+        if ch == " " { return "space" }
+        if ch.isASCII, ch >= "A", ch <= "Z" { return "shift+" + String(ch).lowercased() }
+        if let base = shifted[ch] { return "shift+" + String(base) }
+        return String(ch)
+    }
+    guard combos.allSatisfy({ combo in
+        let name = combo.hasPrefix("shift+") ? String(combo.dropFirst(6)) : combo
+        return name == "space" || (name.count == 1 && keyCodes[name] != nil)
+    }) else { die("비밀 입력은 영문 키보드의 출력 가능한 ASCII 문자만 지원합니다") }
+    for combo in combos { key(combo); usleep(35_000) }
+}
+
 // MARK: OCR (local, Vision)
 
 // Prints "x,y<TAB>text" per line, x,y = the line's center in screen points (click target),
@@ -1607,7 +1630,7 @@ case "guarded-press":
     guardedPress(p, arg(2), number(arg(3)), arg(4), end)
 case "overlay":
     Overlay.shared.run()
-case "click", "move", "drag", "scroll", "scrollpx", "key", "type", "typekeys":
+case "click", "move", "drag", "scroll", "scrollpx", "key", "type", "typekeys", "typeascii-stdin":
     lockTarget()
     switch command {
     case "click":
@@ -1626,6 +1649,8 @@ case "click", "move", "drag", "scroll", "scrollpx", "key", "type", "typekeys":
         type(arg(0))
     case "typekeys":
         typeKeys(arg(0))
+    case "typeascii-stdin":
+        privateASCIIInput()
     default:
         break
     }

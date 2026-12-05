@@ -803,6 +803,14 @@ typed() {
     if [ "$mode" = keys ]; then "$BIN" typekeys "$text"; else "$BIN" type "$text"; fi
 }
 
+# act() starts a background worker with /dev/null on stdin. Preserve the input
+# descriptor explicitly; keep secret bytes out of shell variables and arguments.
+typed_private() {
+    guard_keys || return $?
+    focus_still || return $?
+    "$BIN" typeascii-stdin <&3
+}
+
 # Waits until the front window stops changing (two equal captures in a row, at most about 4 s).
 settle() {
     local region prev="" cur tok f="$STATE/settle-$$.png"
@@ -1108,7 +1116,20 @@ case "$cmd" in
         case "$1" in cmd+c) label="복사 (cmd+c) · $(helper front)" ;; cmd+v) label="붙여넣기 (cmd+v) · $(helper front)" ;;
                      cmd+x) label="잘라내기 (cmd+x) · $(helper front)" ;; esac
         act "$label" then_look guarded_keys helper key "$1" "$2" ;;
-    type) GUARD=1; [ $# -ge 1 ] || die "desk type [--keys] '텍스트'"; act "입력하는 중: $(short "${@: -1}") · $(helper front)" then_look typed "$@" ;;
+    type)
+        GUARD=1
+        if [ "${1:-}" = --private-ascii-stdin ]; then
+            [ $# -eq 1 ] || die "desk type --private-ascii-stdin < 비밀값을 전달하는 파이프"
+            [ ! -t 0 ] || die "비밀값은 표준입력 파이프로 전달하세요"
+            exec 3<&0
+            act "비밀값 키보드 입력 · $(helper front)" then_look typed_private
+            private_rc=$?
+            exec 3<&-
+            exit "$private_rc"
+        else
+            [ $# -ge 1 ] || die "desk type [--keys] '텍스트'"
+            act "입력하는 중: $(short "${@: -1}") · $(helper front)" then_look typed "$@"
+        fi ;;
     front) window_title ;;
     open)
         [ $# -ge 1 ] || die "desk open 앱이름|URL|파일"
@@ -1155,6 +1176,8 @@ desk key COMBO [HOLD_MS]        return, esc, tab, cmd+c, cmd+l, cmd+shift+t, dow
                                 macOS 단일 키 길게 누르기: desk key f 1000 (15~2000ms, 중지·사용자 개입 시 keyup 후 취소)
 desk type [--keys] "텍스트"      입력 후 전체 요소 목록·그림 반환. 기본은 클립보드
                                 경유(한글 입력기와 무관), --keys는 글자를 실은 키 이벤트(클립보드가 안 먹는 창)
+desk type --private-ascii-stdin  macOS: 표준입력의 비밀값을 실제 ASCII 키 코드로 입력.
+                                값은 명령 인수·기록·패널·클립보드에 넣지 않는다. 영문 키보드 입력칸 전용.
 desk wait SEC
 desk -q 명령 …                  조작 뒤 화면 보고를 생략 (확실한 중간 단계를 묶을 때)
 맨 앞이 에이전트 자신의 터미널이면 찾기·입력은 모두 거부된다(대상 앱을 desk open으로 먼저 앞으로)
